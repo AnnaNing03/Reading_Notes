@@ -3,150 +3,146 @@ import pandas as pd
 from datetime import datetime
 
 # ==========================================
-# 1. 页面配置与“精装修”CSS样式（核心改动）
+# 1. 页面精修 CSS (高级小红书风)
 # ==========================================
-st.set_page_config(page_title="私の读书精选", layout="centered", page_icon="📖")
+st.set_page_config(page_title="私の书房", layout="centered")
 
-# 这里注入自定义 CSS，实现文艺清新风格
-custom_css = """
+st.markdown("""
 <style>
-    /* 全局字体改为宋体/衬线体 */
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap');
+    
     html, body, [class*="css"], .stMarkdown {
-        font-family: "Source Serif Pro", "SimSun", "Songti SC", serif !important;
-        background-color: #F8F5F0; /* 极淡的米黄色背景 */
-        color: #4A4A4A;
+        font-family: 'Noto Serif SC', 'Source Serif Pro', serif !important;
+        background-color: #FDFCF8;
     }
-
-    /* 标题样式 */
-    h1 {
-        color: #8C6F56 !important; /* 温柔的棕色标题 */
-        font-weight: 400;
-        text-align: center;
-        padding-bottom: 20px;
-        border-bottom: 1px solid #E0D7C6;
-    }
-
-    /* 侧边栏样式 */
-    [data-testid="stSidebar"] {
-        background-color: #FFF !important;
-        border-right: 1px solid #E0D7C6;
-    }
-
-    /* 笔记记录区的卡片样式 */
-    .stExpander {
-        border: none !important;
-        background-color: #FFFFFF;
-        border-radius: 15px;
-        box-shadow: 0 4px 15px rgba(140, 111, 86, 0.1); /* 淡淡的棕色阴影 */
-        margin-bottom: 25px;
-    }
-
-    /* 输入框样式 */
-    .stTextInput>div>div>input, .stTextArea>div>div>textarea {
-        border-radius: 8px !important;
-        border: 1px solid #E0D7C6 !important;
-        background-color: #FCFAFA !important;
-    }
-
-    /* 按钮样式（豆沙绿） */
-    .stButton>button {
-        background-color: #93A69A !important; 
-        color: white !important;
-        border-radius: 20px !important;
-        border: none !important;
-        padding: 8px 25px !important;
-        font-weight: 400 !important;
-        transition: all 0.3s;
-    }
-    .stButton>button:hover {
-        background-color: #7A8E81 !important;
-        box-shadow: 0 4px 10px rgba(147, 166, 154, 0.3);
-    }
-
-    /* 历史笔记卡片样式（关键改动，像小红书卡片） */
-    .note-card {
-        background-color: #FFFFFF;
+    
+    /* 书架卡片样式 */
+    .book-card {
+        background: white;
         padding: 20px;
-        border-radius: 12px;
-        margin-bottom: 15px;
-        border-left: 4px solid #D9CDC1; /* 左侧有一个装饰边框 */
-        box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        border-radius: 15px;
+        border: 1px solid #EAE2D6;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+        text-align: center;
+        margin-bottom: 20px;
+        cursor: pointer;
+        transition: transform 0.2s;
     }
-    .note-book {
-        font-size: 1.1em;
-        font-weight: 600;
-        color: #8C6F56;
+    .book-card:hover {
+        transform: translateY(-5px);
+        border-color: #D4A373;
     }
-    .note-time {
+    .book-title {
+        font-size: 1.2em;
+        font-weight: bold;
+        color: #582F0E;
+        margin-bottom: 8px;
+    }
+    .book-count {
         font-size: 0.8em;
-        color: #A0A0A0;
-        margin-bottom: 10px;
+        color: #999;
     }
-    .note-quote {
-        font-style: italic;
-        color: #5A5A5A;
-        background-color: #FBF9F6;
-        padding: 10px;
-        border-radius: 5px;
-        margin: 10px 0;
-        border: 1px solid #F0EAE3;
+    
+    /* 笔记气泡样式 */
+    .note-bubble {
+        background: #FFFFFF;
+        padding: 15px;
+        border-radius: 0 15px 15px 15px;
+        margin-bottom: 15px;
+        border-left: 3px solid #D4A373;
+        box-shadow: 2px 2px 5px rgba(0,0,0,0.02);
     }
 </style>
-"""
-st.markdown(custom_css, unsafe_allow_html=True)
-
+""", unsafe_allow_html=True)
 
 # ==========================================
-# 2. 逻辑部分（与之前基本保持一致，略微优化）
+# 2. 数据初始化 (模拟数据库)
+# ==========================================
+if 'books' not in st.session_state:
+    # 预置一本示例书
+    st.session_state.books = {"示例书籍": []}
+if 'page' not in st.session_state:
+    st.session_state.page = "书架"
+if 'current_book' not in st.session_state:
+    st.session_state.current_book = None
+
+# ==========================================
+# 3. 页面逻辑控制
 # ==========================================
 
-# 初始化 session_state (暂时数据，刷新丢失)
-if 'notes' not in st.session_state:
-    st.session_state.notes = []
-
-st.title("私の读书精选 📖")
-
-# 1. 快速记录区
-with st.expander("➕ 记录这一刻的触动", expanded=True):
-    book_title = st.text_input("书名", placeholder="如：《激荡三十年》")
-    quote = st.text_area("触动我的金句", placeholder="在此摘抄书中原话...")
-    thought = st.text_area("我的思考/感悟", placeholder="记录你此刻的想法...")
+# --- 页面 A：我的书架 ---
+if st.session_state.page == "书架":
+    st.title("📚 我的私藏书架")
     
-    col1, col2, col3 = st.columns([1,1,1])
-    with col2: # 让按钮居中
-        save_btn = st.button("保存这一笔", use_container_width=True)
-    
-    if save_btn and book_title and quote:
-        new_note = {
-            "book": book_title,
-            "quote": quote,
-            "thought": thought,
-            "time": datetime.now().strftime("%Y年%m月%d日")
-        }
-        st.session_state.notes.append(new_note)
-        st.success("记录成功，已编入书单！")
-    elif save_btn:
-        st.warning("请至少填写书名和金句哦。")
+    # 添加新书插件
+    with st.expander("➕ 往书架添置新成员"):
+        new_book_name = st.text_input("书名")
+        if st.button("放入书架") and new_book_name:
+            if new_book_name not in st.session_state.books:
+                st.session_state.books[new_book_name] = []
+                st.rerun()
 
-# 2. 笔记展示区（使用 HTML 自定义卡片样式）
-st.divider()
-st.subheader("📖 往期书笺")
-
-# 按时间倒序显示，新的在上面
-for idx, note in enumerate(reversed(st.session_state.notes)):
-    # 构建自定义的 HTML 卡片
-    card_html = f"""
-    <div class="note-card">
-        <div class="note-book">《{note['book']}》</div>
-        <div class="note-time">{note['time']}</div>
-        <div class="note-quote">「 {note['quote']} 」</div>
-        <div style="font-size:0.9em; margin-top:10px;">💡 感悟：{note['thought']}</div>
-    </div>
-    """
-    st.markdown(card_html, unsafe_allow_html=True)
+    st.divider()
     
-    # 仍保留 streamlit 的按钮用于后续功能，但通过列布局让它显得精致点
-    c1, c2 = st.columns([3,1])
-    with c2:
-        if st.button(f"生成海报", key=f"gen_{idx}"):
-            st.toast("🎨 正在接入 AI 海报生成功能...", icon="🏗️")
+    # 渲染书架网格
+    books = list(st.session_state.books.keys())
+    cols = st.columns(2) # 每行两本书
+    for i, book in enumerate(books):
+        with cols[i % 2]:
+            st.markdown(f"""
+            <div class="book-card">
+                <div class="book-title">《{book}》</div>
+                <div class="book-count">{len(st.session_state.books[book])} 条笔记</div>
+            </div>
+            """, unsafe_allow_html=True)
+            if st.button(f"打开书籍", key=f"open_{book}"):
+                st.session_state.current_book = book
+                st.session_state.page = "详情"
+                st.rerun()
+
+# --- 页面 B：书籍详情页 ---
+elif st.session_state.page == "详情":
+    book_name = st.session_state.current_book
+    st.button("⬅️ 返回书架", on_click=lambda: setattr(st.session_state, 'page', '书架'))
+    
+    st.title(f"📖 《{book_name}》")
+    
+    # 写笔记区
+    with st.container():
+        st.markdown("### 🖋️ 记录此刻灵感")
+        new_quote = st.text_area("书中的金句...", height=100)
+        new_thought = st.text_area("我的感悟...", height=100)
+        
+        if st.button("存入笔记"):
+            if new_quote:
+                note_data = {
+                    "quote": new_quote,
+                    "thought": new_thought,
+                    "time": datetime.now().strftime("%Y-%m-%d %H:%M")
+                }
+                st.session_state.books[book_name].append(note_data)
+                st.success("笔记已妥善保存")
+                st.rerun()
+            else:
+                st.warning("至少写下一句金句哦~")
+
+    st.divider()
+    
+    # 笔记流展示
+    st.markdown("### 📜 历次感悟")
+    notes = st.session_state.books[book_name]
+    if not notes:
+        st.info("这本书还没有笔记，快去记录第一条吧！")
+    for note in reversed(notes):
+        st.markdown(f"""
+        <div class="note-bubble">
+            <div style="color:#D4A373; font-size:0.8em;">{note['time']}</div>
+            <div style="font-style:italic; margin:10px 0; color:#333;">「 {note['quote']} 」</div>
+            <div style="font-size:0.95em; color:#666;">💡 {note['thought']}</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+# --- 侧边栏：海报预览预留 ---
+st.sidebar.title("功能面板")
+if st.sidebar.button("🎨 进入海报工坊"):
+    st.sidebar.warning("海报生成模块正在火速开发中...")
